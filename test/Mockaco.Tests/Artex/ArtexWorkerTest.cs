@@ -17,7 +17,7 @@ namespace Mockaco.Tests.Artex
             var store = new Mock<IArtexJobStore>(MockBehavior.Strict);
             var client = new Mock<IArtexClient>(MockBehavior.Strict);
             using var worker = new ArtexWorker(store.Object, client.Object,
-                Options.Create(new ArtexOptions { BaseUrl = "http://192.168.1.3:8787" }),
+                Options.Create(new ArtexOptions { BaseUrl = "http://artex.test:8787" }),
                 NullLogger<ArtexWorker>.Instance);
 
             await worker.StartAsync(CancellationToken.None);
@@ -121,7 +121,7 @@ namespace Mockaco.Tests.Artex
         private static ArtexWorker CreateWorker(IArtexJobStore store, IArtexClient client) =>
             new(store, client, Options.Create(new ArtexOptions
             {
-                BaseUrl = "http://192.168.1.3:8787",
+                BaseUrl = "http://artex.test:8787",
                 Token = "test-jwt",
                 RequestIntervalSeconds = 0.05,
                 PollIntervalSeconds = 0.05,

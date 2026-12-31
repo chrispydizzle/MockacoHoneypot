@@ -275,3 +275,10 @@ src/Mockaco.Analytics/wwwroot/traffic/
 src/Mockaco.Analytics/wwwroot/observatory/
 node_modules/
 .env
+
+# Local scan output and scratch queries
+/src/scan_*.gnmap
+/src/scan_*.nmap
+/src/scan_*.xml
+/SQLQuery1.sql
+/Temp.sql

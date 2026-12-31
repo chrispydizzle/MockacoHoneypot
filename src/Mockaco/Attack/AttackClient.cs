@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace Mockaco.Attack
 {
     /// <summary>
-    /// HTTP client for communicating with the local LLM server at 192.168.1.3.
+    /// HTTP client for communicating with the configured LLM server.
     /// </summary>
     public sealed class AttackClient : IDisposable
     {

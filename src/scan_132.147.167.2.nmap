@@ -1,1 +1,0 @@
-# Nmap 7.98 scan initiated Sat Dec 19 21:39:50 2026 as: C:\\Infosec\\Tools\\Nmap\\nmap.exe -Pn -sU -sV --top-ports 1000 -oA scan_132.147.167.2 -vvvv 132.147.167.2

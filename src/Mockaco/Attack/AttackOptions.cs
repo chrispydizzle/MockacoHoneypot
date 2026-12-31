@@ -8,9 +8,9 @@ namespace Mockaco.Attack
     public sealed class AttackOptions
     {
         /// <summary>
-        /// Base URL of the local LLM server (e.g. http://192.168.1.3:8080).
+        /// Base URL of the local LLM server.
         /// </summary>
-        public string LlmBaseUrl { get; set; } = "http://192.168.1.3:8080";
+        public string LlmBaseUrl { get; set; } = "http://localhost:8080";
 
         /// <summary>
         /// Model name to use for research and attack decisions.

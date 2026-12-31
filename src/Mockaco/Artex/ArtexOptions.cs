@@ -3,7 +3,7 @@ namespace Mockaco.Artex
     public sealed class ArtexOptions
     {
         public bool Enabled { get; set; } = true;
-        public string BaseUrl { get; set; } = "http://192.168.1.3:8787";
+        public string BaseUrl { get; set; } = "http://localhost:8787";
         public string Username { get; set; } = "ARTEX";
         public string Password { get; set; }
         public string Token { get; set; }

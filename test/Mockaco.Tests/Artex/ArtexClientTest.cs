@@ -35,7 +35,7 @@ namespace Mockaco.Tests.Artex
 
             using var client = new ArtexClient(http, Options.Create(new ArtexOptions
             {
-                BaseUrl = "http://192.168.1.3:8787",
+                BaseUrl = "http://artex.test:8787",
                 Username = "ARTEX",
                 Password = "secret",
                 TaskGoalTemplate = "Short goal"
@@ -100,7 +100,7 @@ namespace Mockaco.Tests.Artex
 
             using var client = new ArtexClient(http, Options.Create(new ArtexOptions
             {
-                BaseUrl = "http://192.168.1.3:8787",
+                BaseUrl = "http://artex.test:8787",
                 Token = "static-jwt",
                 Turbo = false
             }));
@@ -140,7 +140,7 @@ namespace Mockaco.Tests.Artex
 
             using var client = new ArtexClient(http, Options.Create(new ArtexOptions
             {
-                BaseUrl = "http://192.168.1.3:8787",
+                BaseUrl = "http://artex.test:8787",
                 Password = "secret",
                 Token = "stale-jwt"
             }));
@@ -167,7 +167,7 @@ namespace Mockaco.Tests.Artex
 
             using var client = new ArtexClient(http, Options.Create(new ArtexOptions
             {
-                BaseUrl = "http://192.168.1.3:8787",
+                BaseUrl = "http://artex.test:8787",
                 Token = "static-jwt"
             }));
 
