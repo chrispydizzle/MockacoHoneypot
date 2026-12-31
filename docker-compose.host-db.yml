@@ -1,0 +1,45 @@
+# Run only the collector and analytics containers against an external or host SQL Server.
+# The collector listens on loopback only; host Caddy publishes port 15003 and forwards client IPs
+# (see tools\Install-CaddyService.ps1).
+# Usage:
+#   $env:ConnectionStrings__HttpDb = "Server=host.docker.internal,1433;Database=HttpDb;User Id=...;Password=...;TrustServerCertificate=True;Encrypt=False;"
+#   docker compose -f docker-compose.host-db.yml up -d --build
+services:
+  mockaco:
+    build:
+      context: .
+      dockerfile: src/Mockaco/Docker/Dockerfile
+    ports:
+      - "127.0.0.1:${MOCKACO_BACKEND_PORT:-15013}:5000"
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Docker"
+      ASPNETCORE_URLS: "http://0.0.0.0:5000"
+      Honeypot__TrustedProxies__0: "172.24.0.1"
+      ConnectionStrings__HttpDb: "${ConnectionStrings__HttpDb:?Set ConnectionStrings__HttpDb to a reachable SQL Server connection string}"
+    restart: unless-stopped
+
+  analytics:
+    build:
+      context: .
+      dockerfile: src/Mockaco.Analytics/Dockerfile
+    ports:
+      - "${ANALYTICS_PORT:-15004}:15004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ASPNETCORE_URLS: "http://+:15004"
+      ConnectionStrings__HttpDb: "${ConnectionStrings__HttpDb:?Set ConnectionStrings__HttpDb to a reachable SQL Server connection string}"
+    restart: unless-stopped
+
+# Fixed subnet so the gateway trusted by the collector stays stable when the network is recreated.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.24.0.0/16
+          gateway: 172.24.0.1

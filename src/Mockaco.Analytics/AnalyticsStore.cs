@@ -49,6 +49,35 @@ public sealed class AnalyticsStore(IConfiguration configuration) : IDisposable
         finally { _gate.Release(); }
     }
 
+    public async Task<TrafficSnapshot> TrafficAsync(AnalysisWindow window, int? days, CancellationToken cancellationToken)
+    {
+        if (days.HasValue && (days <= 0 || window.From.HasValue || window.Before.HasValue))
+            throw new ArgumentException("Use a positive day count or explicit dates, not both.");
+        using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        if (days is int length)
+        {
+            var last = await connection.QuerySingleAsync<DateTime>(new CommandDefinition(
+                "SELECT COALESCE(MAX(CreatedDate), GETDATE()) FROM dbo.Request",
+                commandTimeout: 120, cancellationToken: cancellationToken));
+            window = AnalysisWindow.EndingOn(last, length);
+        }
+
+        var rows = await connection.QueryAsync<TrafficAggregate>(new CommandDefinition("""
+            SELECT h.HostId, h.IpAddress, r.Method COLLATE Latin1_General_100_BIN2 AS Method,
+                CONVERT(nvarchar(max), r.Target) COLLATE Latin1_General_100_BIN2 AS Target,
+                COUNT_BIG(*) AS Count, MIN(r.CreatedDate) AS FirstSeen, MAX(r.CreatedDate) AS LastSeen
+            FROM dbo.Request r LEFT JOIN dbo.Host h ON h.HostId = r.SourceHostId
+            WHERE (@From IS NULL OR r.CreatedDate >= @From)
+                AND (@Before IS NULL OR r.CreatedDate < @Before)
+            GROUP BY DATEDIFF(hour, 0, r.CreatedDate), h.HostId, h.IpAddress,
+                r.Method COLLATE Latin1_General_100_BIN2, DATALENGTH(r.Method),
+                CONVERT(nvarchar(max), r.Target) COLLATE Latin1_General_100_BIN2, DATALENGTH(r.Target)
+            OPTION (RECOMPILE);
+            """, Parameters(window), commandTimeout: 120, cancellationToken: cancellationToken));
+        return TrafficSnapshot.Build(window, rows, cancellationToken);
+    }
+
     public async Task<SourceDetail?> SourceAsync(long hostId, AnalysisWindow window, long? cursor,
         CancellationToken cancellationToken)
     {
@@ -85,7 +114,8 @@ public sealed class AnalyticsStore(IConfiguration configuration) : IDisposable
                 CONVERT(nvarchar(max), r.Target)
             ORDER BY Count DESC;
             SELECT TOP (101) RequestId, Method, CONVERT(nvarchar(max), Target) AS Target,
-                QueryString, TargetHost, CreatedDate FROM dbo.Request
+                QueryString, TargetHost, CreatedDate, ContentType,
+                ISNULL(DATALENGTH(Body), 0) AS BodyLength FROM dbo.Request
             WHERE SourceHostId = @HostId AND (@From IS NULL OR CreatedDate >= @From)
                 AND (@Before IS NULL OR CreatedDate < @Before)
                 AND (@Cursor IS NULL OR RequestId < @Cursor)

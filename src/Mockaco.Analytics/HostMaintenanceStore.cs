@@ -4,7 +4,8 @@ using Dapper;
 
 namespace Mockaco.Analytics;
 
-public sealed class HostMaintenanceStore(IConfiguration configuration, AnalyticsStore analytics)
+public sealed class HostMaintenanceStore(IConfiguration configuration, AnalyticsStore analytics,
+    ObservatoryStore? observatory = null)
 {
     private readonly string _connectionString = configuration.GetConnectionString("HttpDb")
         ?? "Data Source=localhost;Initial Catalog=HttpDb;Integrated Security=True;Encrypt=False;";
@@ -88,6 +89,7 @@ public sealed class HostMaintenanceStore(IConfiguration configuration, Analytics
         {
             // A disconnected HTTP caller must not leave pre-purge analysis cached.
             await analytics.InvalidateAsync(CancellationToken.None);
+            if (observatory is not null) await observatory.InvalidateAsync(CancellationToken.None);
         }
         return counts;
     }

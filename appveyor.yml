@@ -2,6 +2,7 @@ pull_requests:
   do_not_increment_build_number: true
 image: Visual Studio 2022
 init:
+- ps: Install-Product node 22 x64
 - ps: |
     Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:TEMP\dotnet-install.ps1"
     & "$env:TEMP\dotnet-install.ps1" -Channel 10.0 -InstallDir "$env:LOCALAPPDATA\Microsoft\dotnet"
@@ -14,6 +15,7 @@ build_script:
 test_script:
 - cmd: dotnet test .\Mockaco.sln -c Release --no-build
 - cmd: node --test .\test\Mockaco.Analytics.Tests\dashboard.test.mjs
+- cmd: npm --prefix .\src\Mockaco.TrafficExplorer test
 artifacts:
 - path: artifacts\collector
   name: Honeypot Collector

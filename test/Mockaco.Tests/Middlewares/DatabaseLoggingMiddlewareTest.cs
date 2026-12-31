@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mockaco.Capture;
 using Mockaco.Middlewares;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Threading;
@@ -13,6 +17,33 @@ namespace Mockaco.Tests.Middlewares
 {
     public class DatabaseLoggingMiddlewareTest
     {
+        [Theory]
+        [InlineData("172.24.0.1", "::ffff:172.24.0.1", "198.51.100.8, 203.0.113.12", "203.0.113.12")]
+        [InlineData("172.24.0.1", "172.24.0.2", "203.0.113.12", "172.24.0.2")]
+        [InlineData("172.24.0.1", "127.0.0.1", "203.0.113.12", "127.0.0.1")]
+        [InlineData("172.24.0.1", "172.24.0.1", "invalid", "172.24.0.1")]
+        [InlineData(null, "172.24.0.1", "203.0.113.12", "172.24.0.1")]
+        public async Task UsesOnlyTheAddressForwardedByTheConfiguredProxy(
+            string trustedProxy, string peerAddress, string forwardedFor, string expectedSourceAddress)
+        {
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(trustedProxy == null
+                ? null
+                : new Dictionary<string, string> { ["Honeypot:TrustedProxies:0"] = trustedProxy }).Build();
+            using var services = new ServiceCollection().AddLogging().AddOptions().BuildServiceProvider();
+            var app = new ApplicationBuilder(services);
+            var log = new RecordingLog();
+            app.UseClientIpForwarding(configuration);
+            app.Run(context => new DatabaseLoggingMiddleware(_ => Task.CompletedTask,
+                log, NullLogger<DatabaseLoggingMiddleware>.Instance).InvokeAsync(context));
+            var request = new DefaultHttpContext();
+            request.Connection.RemoteIpAddress = IPAddress.Parse(peerAddress);
+            request.Request.Headers["X-Forwarded-For"] = forwardedFor;
+
+            await app.Build()(request);
+
+            Assert.Equal(expectedSourceAddress, log.Request.SourceAddress);
+        }
+
         [Fact]
         public async Task CapturesTheOriginalRequestBeforeGeneratingAResponse()
         {

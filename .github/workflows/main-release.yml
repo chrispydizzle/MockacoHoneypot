@@ -30,6 +30,10 @@ jobs:
         run: dotnet test .\Mockaco.sln --configuration Release --no-build --verbosity minimal
       - name: Test dashboard models
         run: node --test .\test\Mockaco.Analytics.Tests\dashboard.test.mjs
+      - name: Test traffic explorer
+        run: npm --prefix .\src\Mockaco.TrafficExplorer test
+      - name: Test Swarm
+        run: npm --prefix .\src\Mockaco.Explorer test
       - name: Publish collector
         run: dotnet publish .\src\Mockaco\Mockaco.csproj --configuration Release --no-build --output .\artifacts\collector
       - name: Publish atlas

@@ -269,6 +269,12 @@ __pycache__/
 **/*.md
 .github/
 doc/
+docker/
+session-state/
 test/
 **/*.log
 src/Mockaco/Mocks*/
+# Swarm explorer bundle is rebuilt by the analytics image
+src/Mockaco.Analytics/wwwroot/explorer/
+# Traffic explorer bundle is rebuilt by the analytics image
+src/Mockaco.Analytics/wwwroot/traffic/

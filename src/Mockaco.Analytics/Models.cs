@@ -19,6 +19,14 @@ public sealed record SimilarSource(long HostId, string IpAddress, double Similar
 
 public sealed record AnalysisWindow(DateTime? From, DateTime? Before)
 {
+    public static AnalysisWindow EndingOn(DateTime last, int days)
+    {
+        var day = last.Date;
+        if (days < 1 || days - 1 > (day - new DateTime(1753, 1, 1)).Days)
+            throw new ArgumentException("Use a positive day count starting in 1753 or later.");
+        return new(day.AddDays(1 - days), day == DateTime.MaxValue.Date ? null : day.AddDays(1));
+    }
+
     public static AnalysisWindow Parse(string? from, string? before)
     {
         var start = ParseDate(from);
@@ -39,7 +47,7 @@ public sealed record AnalysisWindow(DateTime? From, DateTime? Before)
 }
 
 public sealed record CapturedRequest(long RequestId, string Method, string Target, string? QueryString,
-    string? TargetHost, DateTime CreatedDate);
+    string? TargetHost, DateTime CreatedDate, string? ContentType = null, long BodyLength = 0);
 public sealed record CapturedService(int? PortNumber, string Detail, long HostJobId, DateTime JobUpdatedAt,
     string Provider, DateTimeOffset? ObservedAtUtc, DateTimeOffset? RetrievedAtUtc);
 public sealed record ReconState(long HostJobId, short State, DateTime UpdatedAt, string? LastError,

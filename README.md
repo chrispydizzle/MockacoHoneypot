@@ -10,12 +10,51 @@ Bogus integration, callbacks, global template state, verification API, or
 XML/form/binary response machinery. The `Mockaco` project paths and executable
 name remain so existing build, launch, and benchmark commands still work.
 
-#### Analysis
-<img width="1742" height="885" alt="image" src="https://github.com/user-attachments/assets/b1094b39-a663-40d2-9695-7ef6dfc3aff0" />
+The [Traffic explorer](src/Mockaco.TrafficExplorer/README.md) shows when each group
+of paths got busy. Compare request counts with distinct source IPs, then zoom
+in to see which routes drove a spike. The guide includes a sample you can
+try without SQL Server.
 
+## Dashboards
 
-<img width="1405" height="757" alt="image" src="https://github.com/user-attachments/assets/7068d40f-563b-45ff-a233-11755902d2a2" />
+[Swarm](src/Mockaco.Explorer/README.md) at `/explorer/` is the main dashboard and what `/` opens.
+It covers what the other three do, with one set of filters and one host dossier.
+Try it without a database at `/explorer/?sample`.
 
+<p>
+  <img src="doc/screenshots/swarm-overview.png" alt="Swarm overview with sample data: totals, what changed in the last week, new playbooks, and rankings by path family, country and network, above a shared time filter" width="100%">
+</p>
+
+The earlier dashboards still run at `/index.html` (Recon atlas and Behavior atlas), `/traffic/` and `/observatory/`.
+
+The `Mockaco.Analytics` web app (**Recon atlas** &amp; **Behavior atlas**) is a zero-bundler vanilla ES module dashboard backed by SQL Server and ASP.NET Core.
+
+<p>
+  <img src="doc/screenshots/recon-intelligence.png" alt="Recon atlas Intelligence overview showing source IP counts, captured requests, Shodan coverage, reported geography, and network ownership rankings" width="100%">
+  <br>
+  <sub><strong>Intelligence overview</strong> &mdash; Collection-wide KPIs, reported geography and ASN/organization breakdowns, and Shodan provider coverage across stored capture evidence.</sub>
+</p>
+
+<p>
+  <img src="doc/screenshots/behavior-constellation.png" alt="Behavior atlas PCA constellation plot of normalized HTTP route fingerprints paired with the Source lens cosine-similarity inspector" width="100%">
+  <br>
+  <sub><strong>Behavior atlas &mdash; Constellation &amp; Source lens</strong> &mdash; Interactive 2D PCA projection of TF-IDF weighted route/method profiles with full-profile cosine-similarity neighbors.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="doc/screenshots/behavior-matrix.png" alt="Two-sided behavior matrix heatmap cross-tabulating requested endpoint families against observed Nmap and Shodan services" width="100%">
+      <br>
+      <sub><strong>Two-sided behavior matrix</strong> &mdash; Requested endpoint families cross-tabulated against Nmap and Shodan services observed on the same source hosts.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="doc/screenshots/recon-dossier.png" alt="Source dossier modal showing network metadata, Nmap and Shodan service records, reported CVE badges, tags, and recon activity" width="100%">
+      <br>
+      <sub><strong>Source dossier</strong> &mdash; Per-host overview, Nmap/Shodan service provenance, provider-reported CVEs, captured traffic, and downloadable raw evidence.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Components
 
@@ -23,6 +62,9 @@ name remain so existing build, launch, and benchmark commands still work.
 |---|---|
 | `src\Mockaco` | Request capture, small response profiles, and recon worker |
 | `src\Mockaco.Analytics` | Intelligence inventory, host dossiers, behavior atlas, and explicit host cleanup |
+| `src\Mockaco.Explorer` | Swarm, the combined dashboard in React/TypeScript, served by Analytics at `/explorer/` and opened by `/` ([README](src/Mockaco.Explorer/README.md)) |
+| `src\Mockaco.TrafficExplorer` | React/TypeScript traffic explorer served by Analytics at `/traffic/` ([README](src/Mockaco.TrafficExplorer/README.md)) |
+| `src\Mockaco.Analytics.Web` | Mockaco Observatory, a React/TypeScript explorer served by Analytics at `/observatory/` ([README](src/Mockaco.Analytics.Web/README.md)) |
 | `HttpLog` | Existing SQL Server schema and recon lease migration |
 | `tools\ReconBenchmark` | Isolated SQL/Nmap concurrency and correctness checks |
 | `tools\CollectorChecks` | Published-application, SQL capture, and atlas integration checks |
@@ -35,12 +77,13 @@ SQL Server Data Tools; it is not part of the application build.
 
 ## Run locally
 
-Install the .NET 10 SDK, SQL Server with the `HttpLog` schema deployed to `HttpDb`,
-and Nmap on PATH for recon. `global.json` selects a stable .NET 10 SDK.
+Install the .NET 10 SDK, Node.js 22.13 or later for the dashboard builds,
+SQL Server with the `HttpLog` schema deployed to `HttpDb`, and Nmap on PATH
+for recon. `global.json` selects a stable .NET 10 SDK.
 
 ```powershell
 dotnet run --project .\src\Mockaco\Mockaco.csproj -- --urls http://127.0.0.1:15003
-dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj
+dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj --no-launch-profile
 ```
 
 Run these applications in separate terminals. The dashboard defaults to
@@ -131,6 +174,10 @@ response across explicit aliases. For example:
 HEAD must be listed to match a profile. Its status and representation headers
 match GET, including the byte `Content-Length`, but no body is sent.
 
+Use `request.literalPath` instead of `route`/`routes` for exact paths that are
+not valid route templates, such as `/http://example.internal/login`. It matches
+case-insensitively without normalizing repeated slashes or matching descendants.
+
 ### Observed-request decoys
 
 The `00-*.json` files take precedence over the generic GET fallback. They cover
@@ -151,6 +198,8 @@ database, using a fictional Northstar Portal installation:
 | Tomcat manager, `/hudson`, `/geoserver/web/` | Basic-auth challenge, Jenkins-style denial, and GeoServer-style landing page |
 | `/developmentserver/metadatauploader` | SAP-style `FAILED` / `Cause` text for GET/HEAD/POST; a synthetic error stub, not an upload service |
 | `/actuator/health`, `/version`, `/api.php` | JSON health/version and unauthenticated API responses |
+| `/SDK/webLanguage` | Hikvision-style language XML for GET/HEAD and a static PUT acknowledgement |
+| `00-observed-01.json` through `00-observed-50.json` | 50 SQL-ranked previously uncovered paths: device CGI/HNAP, Autodiscover, phpMyAdmin, diagnostics, directory listings, discovery APIs, and scanner probes |
 
 These are bounded static decoys, not running WordPress, Tomcat, Jenkins, PHP,
 or GeoServer installations. POST login/XML-RPC/metadata-uploader responses do not
@@ -173,6 +222,22 @@ The JSON reports all-time frequency, distinct known source counts, and the last
 deduplicated. The query changes no application data; its intermediate table is
 session-local. Source counts are all-time, including on the recent list.
 Use both frequency and source breadth: one repeat source can dominate raw counts.
+
+To rank only paths without a specific response, use the actual profile matcher
+and a SQL anti-join rather than treating generic GET/OPTIONS fallbacks as decoys:
+
+```powershell
+dotnet run --project .\tools\DecoyInventory -c Release --artifacts-path .\artifacts\decoy-build -- .\src\Mockaco\Profiles .\artifacts\uncovered-request-paths.json 50 /SDK/webLanguage
+```
+
+`tools\UncoveredRequestPaths.sql` ranks all-time request counts across methods,
+with source counts, recent counts, timestamps, and the observed method breakdown.
+The tool excludes paths handled by a specific profile for an observed method or
+GET/HEAD, including parameterized routes and case-insensitive matching. The last
+argument reserves the explicitly requested SDK path separately from the top 50.
+Only temporary SQL tables are written. The November 2026 expansion includes
+observed POST, PUT, and LINK methods as well as GET/HEAD; submissions remain
+uninterpreted and never change the static decoy responses.
 
 The old templates interpolated enumerable type names and discarded some generator
 results. These profiles emit actual sample arrays inside the same
@@ -252,15 +317,42 @@ rerunnable migration (stop old server instances first):
 ```powershell
 sqlcmd -S localhost -E -d HttpDb -b -i .\HttpLog\Migrations\001-ReconLeases.sql
 sqlcmd -S localhost -E -d HttpDb -b -i .\HttpLog\Migrations\002-ShodanLookup.sql
+sqlcmd -S localhost -E -d HttpDb -b -i .\HttpLog\Migrations\004-NmapEvidence.sql
 ```
 
 Fresh deployments of `HttpLog.sqlproj` already include these columns.
 Configure `Recon` in `src\Mockaco\Settings\appsettings.json`, or use environment
 variables such as `$env:Recon__Workers = '16'`. Workers default to eight; there is no
 hard-coded concurrency ceiling. Each worker owns one asynchronous Nmap process.
-The default profile remains 5,000 TCP ports, `-Pn -sV --version-all -O`, with a
+The default profile scans 5,000 TCP ports with `-Pn -sV --version-all -O` and
+`--script default,http-enum,http-headers`, with a
 10-minute Nmap host timeout and an 11-minute process deadline. `Recon:Ports`
 optionally replaces `TopPorts` with an explicit Nmap port list.
+
+`Recon:Scripts` configures the NSE script expression. The default adds standard
+service scripts, HTTP endpoint enumeration, and HTTP headers (including HTTPS
+when Nmap identifies it). Set it to an empty string to disable explicitly
+selected scripts and retain the previous service-detection profile. Scripts send
+additional probes to scanned hosts and remain subject to the existing deadlines.
+HTTP results depend on the target and scripts; this is not an exhaustive crawler.
+
+Nmap now saves its **complete XML**, standard error, exit code, and UTC collection
+time in `dbo.ReconEvidence`, linked to the host's `HostJobId`. `ResponseJson`
+contains a JSON envelope with `Xml`, `StandardError`, and `ExitCode`; `StatusCode`
+is NULL because a process exit code is not an HTTP response status. The XML is
+retained without reformatting or truncation, including port/host/pre/post NSE
+output, nested script tables, HTTP paths/titles/headers, service/CPE data, OS
+matches, non-open port states, timing, and any other fields Nmap returns.
+Hostnames and open-port summaries still populate the existing discovery tables.
+Failed, malformed, timed-out, and cancelled process runs retain available partial
+output as evidence alongside their job error; they are not marked successful.
+Evidence and job state commit together, with lease fencing. A retried job
+replaces that job's previous partial evidence with the latest attempt.
+
+The atlas **Raw evidence** tab can view/download both Nmap envelopes and Shodan
+responses. Apply migration 004 and restart the collector before collecting new
+evidence. Historical Nmap XML was discarded and cannot be recovered; completed
+jobs are not automatically rescanned by this change.
 
 ### Shodan host lookups
 
@@ -334,7 +426,8 @@ UPDATE dbo.HostJob SET State = 0, LastError = NULL WHERE HostJobId = <id> AND St
 ```
 
 Results and completion are committed together; stale owners cannot publish results.
-Only ports reported as `open` are saved. Nmap must be on PATH; OS detection
+Only ports reported as `open` become structured discoveries; other states remain
+in the raw XML evidence. Nmap must be on PATH; OS detection
 requires the usual Nmap/Npcap privileges on Windows. The SaltwaterTaffy dependency
 is no longer needed.
 
@@ -342,9 +435,12 @@ is no longer needed.
 
 ```powershell
 dotnet run --project .\tools\ReconBenchmark -c Release -- --repetitions 2 --targets 16
+dotnet run --project .\tools\ReconBenchmark -c Release -- --verify-only --targets 1
 ```
 
 This exercises the real worker, SQL claim/result path, and Nmap at 2/4/8/16 workers.
+`--verify-only` skips the throughput runs but checks actual HTTP title/header and
+`/admin/` endpoint results in persisted XML, plus process failure/cancellation.
 It creates and removes its own uniquely named SQL database and loopback HTTP
 listeners; it never reads visitor targets from `HttpDb`. It checks concurrent
 claims, stale-lease fencing, migration repeatability, cancellation, failures,
@@ -368,10 +464,15 @@ without rerunning the timed benchmark.
 Run the separate analytics dashboard:
 
 ```powershell
-dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj
+dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj --no-launch-profile
 ```
 
-Open `http://127.0.0.1:15004`. The dashboard connects to local `HttpDb` using
+Choose **Traffic explorer** in the header or go to `http://127.0.0.1:15004/traffic/`.
+The [traffic explorer guide](src/Mockaco.TrafficExplorer/README.md) covers the read-only
+`GET /api/traffic` endpoint, time bins, and how to run the app with sample data.
+
+Open `http://127.0.0.1:15004` for Swarm, or `http://127.0.0.1:15004/index.html` for the
+classic dashboard that the rest of this section describes. The server connects to local `HttpDb` using
 Windows authentication; override it with `ConnectionStrings__HttpDb`, or use
 `--urls` to change the listening address. It does not run the honeypot or recon
 worker, change the schema, contact captured hosts, or require external web assets.
@@ -467,19 +568,23 @@ Run the focused analytics checks:
 ```powershell
 dotnet test .\test\Mockaco.Analytics.Tests\Mockaco.Analytics.Tests.csproj
 node --test .\test\Mockaco.Analytics.Tests\dashboard.test.mjs .\test\Mockaco.Analytics.Tests\intelligence.test.mjs
+npm --prefix .\src\Mockaco.TrafficExplorer test
+npm --prefix .\src\Mockaco.Explorer test
 ```
 
 For live browser checks against this populated capture, with the dashboard
 running and `agent-browser` installed:
 
 ```powershell
-agent-browser --session atlas-check open http://127.0.0.1:15004
+agent-browser --session atlas-check open http://127.0.0.1:15004/index.html
 $checks = Get-Content -Raw .\test\Mockaco.Analytics.Tests\browser-checks.js
 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($checks))
 agent-browser --session atlas-check eval -b $encoded
 agent-browser --session atlas-check close
 ```
 
+On a fresh `/traffic/` page, use `test\Mockaco.Analytics.Tests\traffic-explorer-browser-checks.js`
+to check filters, drill-downs, keyboard zoom, and out-of-order loads with a local fixture.
 The same browser-evaluation command can run
 `test\Mockaco.Analytics.Tests\ui-polish-checks.js` for service-page navigation,
 focus, touch targets, pointer panning, and responsive layout. Run it on a fresh

@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+
+  /* Surfaces — neutral carbon-graphite so spectral telemetry accents stay pure */
+  --bg-void: #0c0e13;
+  --bg-surface: #13161e;
+  --bg-elevated: #1b202b;
+  --bg-hover: #232a38;
+  --bg-glass: rgba(19, 22, 30, 0.86);
+  --bg-glass-strong: rgba(15, 18, 25, 0.94);
+
+  /* Rules & borders */
+  --border-subtle: #232938;
+  --border-strong: #343d52;
+  --border-active: #38d9f5;
+
+  /* Typography ink */
+  --ink-primary: #f2f4f8;
+  --ink-secondary: #98a3b8;
+  --ink-muted: #657189;
+
+  /* Spectral accents */
+  --accent-gold: #f0b429;
+  --accent-gold-soft: rgba(240, 180, 41, 0.14);
+  --accent-cyan: #38d9f5;
+  --accent-cyan-soft: rgba(56, 217, 245, 0.14);
+  --accent-coral: #ff5c77;
+  --accent-coral-soft: rgba(255, 92, 119, 0.15);
+  --accent-mint: #36d399;
+  --accent-mint-soft: rgba(54, 211, 153, 0.14);
+
+  /* Type families */
+  --font-display: "Space Grotesk", "Bahnschrift", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  /* Geometry & motion */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 220ms;
+  --shadow-drawer: -16px 0 48px rgba(0, 0, 0, 0.62);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
