@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Mockaco.Middlewares;
 using Serilog;
 using System.Collections.Generic;
 using System.IO;
@@ -35,6 +38,8 @@ namespace Mockaco
                         configuration.AddCommandLine(args, switchMappings);
                     })
                     .UseStartup<Startup>();
-                }).UseSerilog((context, loggerConfiguration) => loggerConfiguration.ReadFrom.Configuration(context.Configuration));
+                }).UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
+                    .ReadFrom.Configuration(context.Configuration)
+                    .Enrich.With(new SourceIpEnricher(services.GetRequiredService<IHttpContextAccessor>())));
     }
 }

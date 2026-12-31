@@ -266,3 +266,12 @@ src/Mockaco/Mocks*/**/*.*
 !src/Mockaco/Mocks/hello.json
 
 appsettings.json
+
+# Swarm explorer build output (npm run build in src/Mockaco.Explorer)
+src/Mockaco.Analytics/wwwroot/explorer/
+# Traffic explorer build output (built by Mockaco.Analytics from src/Mockaco.TrafficExplorer)
+src/Mockaco.Analytics/wwwroot/traffic/
+# Observatory explorer build output (npm run build in src/Mockaco.Analytics.Web)
+src/Mockaco.Analytics/wwwroot/observatory/
+node_modules/
+.env

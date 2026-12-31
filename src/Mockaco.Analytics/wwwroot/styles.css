@@ -232,6 +232,8 @@ th { text-align: left; font-weight: 500; color: var(--muted); }
 
 .workspace-tabs { display: flex; padding: 4px; gap: 8px; border: 1px solid var(--line); background: var(--plot); border-radius: 10px; }
 .workspace-tabs button { border-color: transparent; background: transparent; color: var(--muted); }
+.explorer-link { align-self: center; padding: 0 10px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.explorer-link:hover { color: var(--text); }
 .workspace-tabs button[aria-selected="true"] { background: var(--selected); color: var(--text); border-color: var(--teal); }
 .behavior-nav { margin-bottom: 16px; }
 .intelligence-intro { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 20px 0 28px; }

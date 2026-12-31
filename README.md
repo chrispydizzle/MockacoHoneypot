@@ -10,12 +10,51 @@ Bogus integration, callbacks, global template state, verification API, or
 XML/form/binary response machinery. The `Mockaco` project paths and executable
 name remain so existing build, launch, and benchmark commands still work.
 
-#### Analysis
-<img width="1742" height="885" alt="image" src="https://github.com/user-attachments/assets/b1094b39-a663-40d2-9695-7ef6dfc3aff0" />
+The [Traffic explorer](src/Mockaco.TrafficExplorer/README.md) shows when each group
+of paths got busy. Compare request counts with distinct source IPs, then zoom
+in to see which routes drove a spike. The guide includes a sample you can
+try without SQL Server.
 
+## Dashboards
 
-<img width="1405" height="757" alt="image" src="https://github.com/user-attachments/assets/7068d40f-563b-45ff-a233-11755902d2a2" />
+[Swarm](src/Mockaco.Explorer/README.md) at `/explorer/` is the main dashboard and what `/` opens.
+It covers what the other three do, with one set of filters and one host dossier.
+Try it without a database at `/explorer/?sample`.
 
+<p>
+  <img src="doc/screenshots/swarm-overview.png" alt="Swarm overview with sample data: totals, what changed in the last week, new playbooks, and rankings by path family, country and network, above a shared time filter" width="100%">
+</p>
+
+The earlier dashboards still run at `/index.html` (Recon atlas and Behavior atlas), `/traffic/` and `/observatory/`.
+
+The `Mockaco.Analytics` web app (**Recon atlas** &amp; **Behavior atlas**) is a zero-bundler vanilla ES module dashboard backed by SQL Server and ASP.NET Core.
+
+<p>
+  <img src="doc/screenshots/recon-intelligence.png" alt="Recon atlas Intelligence overview showing source IP counts, captured requests, Shodan coverage, reported geography, and network ownership rankings" width="100%">
+  <br>
+  <sub><strong>Intelligence overview</strong> &mdash; Collection-wide KPIs, reported geography and ASN/organization breakdowns, and Shodan provider coverage across stored capture evidence.</sub>
+</p>
+
+<p>
+  <img src="doc/screenshots/behavior-constellation.png" alt="Behavior atlas PCA constellation plot of normalized HTTP route fingerprints paired with the Source lens cosine-similarity inspector" width="100%">
+  <br>
+  <sub><strong>Behavior atlas &mdash; Constellation &amp; Source lens</strong> &mdash; Interactive 2D PCA projection of TF-IDF weighted route/method profiles with full-profile cosine-similarity neighbors.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="doc/screenshots/behavior-matrix.png" alt="Two-sided behavior matrix heatmap cross-tabulating requested endpoint families against observed Nmap and Shodan services" width="100%">
+      <br>
+      <sub><strong>Two-sided behavior matrix</strong> &mdash; Requested endpoint families cross-tabulated against Nmap and Shodan services observed on the same source hosts.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="doc/screenshots/recon-dossier.png" alt="Source dossier modal showing network metadata, Nmap and Shodan service records, reported CVE badges, tags, and recon activity" width="100%">
+      <br>
+      <sub><strong>Source dossier</strong> &mdash; Per-host overview, Nmap/Shodan service provenance, provider-reported CVEs, captured traffic, and downloadable raw evidence.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Components
 
@@ -23,6 +62,9 @@ name remain so existing build, launch, and benchmark commands still work.
 |---|---|
 | `src\Mockaco` | Request capture, small response profiles, and recon worker |
 | `src\Mockaco.Analytics` | Intelligence inventory, host dossiers, behavior atlas, and explicit host cleanup |
+| `src\Mockaco.Explorer` | Swarm, the combined dashboard in React/TypeScript, served by Analytics at `/explorer/` and opened by `/` ([README](src/Mockaco.Explorer/README.md)) |
+| `src\Mockaco.TrafficExplorer` | React/TypeScript traffic explorer served by Analytics at `/traffic/` ([README](src/Mockaco.TrafficExplorer/README.md)) |
+| `src\Mockaco.Analytics.Web` | Mockaco Observatory, a React/TypeScript explorer served by Analytics at `/observatory/` ([README](src/Mockaco.Analytics.Web/README.md)) |
 | `HttpLog` | Existing SQL Server schema and recon lease migration |
 | `tools\ReconBenchmark` | Isolated SQL/Nmap concurrency and correctness checks |
 | `tools\CollectorChecks` | Published-application, SQL capture, and atlas integration checks |
@@ -35,12 +77,13 @@ SQL Server Data Tools; it is not part of the application build.
 
 ## Run locally
 
-Install the .NET 10 SDK, SQL Server with the `HttpLog` schema deployed to `HttpDb`,
-and Nmap on PATH for recon. `global.json` selects a stable .NET 10 SDK.
+Install the .NET 10 SDK, Node.js 22.13 or later for the dashboard builds,
+SQL Server with the `HttpLog` schema deployed to `HttpDb`, and Nmap on PATH
+for recon. `global.json` selects a stable .NET 10 SDK.
 
 ```powershell
 dotnet run --project .\src\Mockaco\Mockaco.csproj -- --urls http://127.0.0.1:15003
-dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj
+dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj --no-launch-profile
 ```
 
 Run these applications in separate terminals. The dashboard defaults to
@@ -421,10 +464,15 @@ without rerunning the timed benchmark.
 Run the separate analytics dashboard:
 
 ```powershell
-dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj
+dotnet run --project .\src\Mockaco.Analytics\Mockaco.Analytics.csproj --no-launch-profile
 ```
 
-Open `http://127.0.0.1:15004`. The dashboard connects to local `HttpDb` using
+Choose **Traffic explorer** in the header or go to `http://127.0.0.1:15004/traffic/`.
+The [traffic explorer guide](src/Mockaco.TrafficExplorer/README.md) covers the read-only
+`GET /api/traffic` endpoint, time bins, and how to run the app with sample data.
+
+Open `http://127.0.0.1:15004` for Swarm, or `http://127.0.0.1:15004/index.html` for the
+classic dashboard that the rest of this section describes. The server connects to local `HttpDb` using
 Windows authentication; override it with `ConnectionStrings__HttpDb`, or use
 `--urls` to change the listening address. It does not run the honeypot or recon
 worker, change the schema, contact captured hosts, or require external web assets.
@@ -520,19 +568,23 @@ Run the focused analytics checks:
 ```powershell
 dotnet test .\test\Mockaco.Analytics.Tests\Mockaco.Analytics.Tests.csproj
 node --test .\test\Mockaco.Analytics.Tests\dashboard.test.mjs .\test\Mockaco.Analytics.Tests\intelligence.test.mjs
+npm --prefix .\src\Mockaco.TrafficExplorer test
+npm --prefix .\src\Mockaco.Explorer test
 ```
 
 For live browser checks against this populated capture, with the dashboard
 running and `agent-browser` installed:
 
 ```powershell
-agent-browser --session atlas-check open http://127.0.0.1:15004
+agent-browser --session atlas-check open http://127.0.0.1:15004/index.html
 $checks = Get-Content -Raw .\test\Mockaco.Analytics.Tests\browser-checks.js
 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($checks))
 agent-browser --session atlas-check eval -b $encoded
 agent-browser --session atlas-check close
 ```
 
+On a fresh `/traffic/` page, use `test\Mockaco.Analytics.Tests\traffic-explorer-browser-checks.js`
+to check filters, drill-downs, keyboard zoom, and out-of-order loads with a local fixture.
 The same browser-evaluation command can run
 `test\Mockaco.Analytics.Tests\ui-polish-checks.js` for service-page navigation,
 focus, touch targets, pointer panning, and responsive layout. Run it on a fresh

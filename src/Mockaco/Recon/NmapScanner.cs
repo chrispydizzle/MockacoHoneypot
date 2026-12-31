@@ -23,6 +23,7 @@ namespace Mockaco.Recon
         {
             cancellationToken.ThrowIfCancellationRequested();
             var address = IPAddress.Parse(target);
+            if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
             var start = new ProcessStartInfo(_options.Executable)
             {
                 UseShellExecute = false,

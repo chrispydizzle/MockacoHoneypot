@@ -7,9 +7,18 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 builder.Services.AddSingleton<AnalyticsStore>();
 builder.Services.AddSingleton<IntelligenceStore>();
 builder.Services.AddSingleton<HostMaintenanceStore>();
+builder.Services.AddSingleton<ExplorerStore>();
+builder.Services.AddSingleton<ObservatoryStore>();
+builder.Services.AddCors(options => options.AddPolicy("LocalDev", policy => policy
+    .SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 var app = builder.Build();
 app.UseResponseCompression();
+app.UseCors("LocalDev");
 app.Use(async (context, next) =>
 {
     try { await next(context); }
@@ -29,6 +38,12 @@ app.Use(async (context, next) =>
         });
     }
 });
+// Swarm brings the other dashboards together, so it is the front page. The classic one stays at
+// /index.html, where old links with a query still lead. A build without Swarm falls back to it too.
+app.MapGet("/", (HttpContext context, IWebHostEnvironment environment) => Results.Redirect(
+    context.Request.QueryString.HasValue || !environment.WebRootFileProvider.GetFileInfo("explorer/index.html").Exists
+        ? $"/index.html{context.Request.QueryString}"
+        : "/explorer/"));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/api/intelligence", async (string? query, string? status, string? sort, int? page,
@@ -51,6 +66,9 @@ app.MapGet("/api/sources/{hostId:long}/evidence/{hostJobId:long}", async (long h
 app.MapGet("/api/sources/{hostId:long}/requests", async (long hostId, long? cursor,
     IntelligenceStore store, CancellationToken cancellationToken) =>
     Results.Ok(await store.RequestsAsync(hostId, cursor, cancellationToken)));
+app.MapGet("/api/traffic", async (string? from, string? before, int? days, AnalyticsStore store,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await store.TrafficAsync(AnalysisWindow.Parse(from, before), days, cancellationToken)));
 app.MapGet("/api/snapshot", async (string? from, string? before, bool? refresh, AnalyticsStore store,
     CancellationToken cancellationToken) =>
 {
@@ -72,4 +90,28 @@ app.MapGet("/api/sources/{hostId:long}/neighbors", async (long hostId, string? f
         return Results.NotFound(new { error = "Source not present in this date window." });
     return Results.Ok(analysis.Neighbors(hostId, count ?? 8));
 });
+app.MapGet("/api/explorer/activity", async (bool? refresh, ExplorerStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.ActivityAsync(refresh ?? false, cancellationToken)));
+app.MapGet("/api/explorer/geo", async (bool? refresh, ExplorerStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.GeoAsync(refresh ?? false, cancellationToken)));
+app.MapGet("/api/sources/{hostId:long}/attacks", async (long hostId, ObservatoryStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.HostAttacksAsync(hostId, cancellationToken)));
+app.MapGet("/api/observatory/timeline", async (bool? refresh, ObservatoryStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.TimelineAsync(refresh ?? false, cancellationToken)));
+app.MapGet("/api/observatory/geo", async (bool? refresh, ObservatoryStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.GeoAsync(refresh ?? false, cancellationToken)));
+app.MapGet("/api/observatory/surface", async (bool? refresh, ObservatoryStore store,
+    CancellationToken cancellationToken) => Results.Ok(await store.SurfaceAsync(refresh ?? false, cancellationToken)));
+app.MapGet("/api/observatory/payloads", async (string? query, string? method, string? contentType, bool? bodiesOnly,
+    int? page, ObservatoryStore store, CancellationToken cancellationToken) =>
+    Results.Ok(await store.PayloadsAsync(query, method, contentType, bodiesOnly ?? true, page ?? 0, cancellationToken)));
+app.MapGet("/api/observatory/requests/{requestId:long}/body", async (long requestId, ObservatoryStore store,
+    CancellationToken cancellationToken) =>
+{
+    var body = await store.RequestBodyAsync(requestId, cancellationToken);
+    return body is null ? Results.NotFound(new { error = "Request not found." }) : Results.Ok(body);
+});
+// The Swarm and Observatory explorers are single-page apps built into wwwroot.
+app.MapFallbackToFile("/explorer/{*path:nonfile}", "explorer/index.html");
+app.MapFallbackToFile("/observatory/{*path:nonfile}", "observatory/index.html");
 app.Run();

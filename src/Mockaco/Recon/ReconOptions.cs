@@ -7,8 +7,8 @@ namespace Mockaco.Recon
         public string Executable { get; set; } = "nmap";
         public int TopPorts { get; set; } = 5000;
         public string Ports { get; set; }
-        public string HostTimeout { get; set; } = "10m";
-        public int ProcessTimeoutSeconds { get; set; } = 660;
+        public string HostTimeout { get; set; } = "30m";
+        public int ProcessTimeoutSeconds { get; set; } = 1860;
         public bool DetectOperatingSystem { get; set; } = true;
         public bool ExhaustiveVersionDetection { get; set; } = true;
         public string Scripts { get; set; } = "default,http-enum,http-headers";

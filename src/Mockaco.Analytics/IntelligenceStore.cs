@@ -131,7 +131,8 @@ public sealed class IntelligenceStore(IConfiguration configuration)
         using var connection = new SqlConnection(_connectionString);
         var requests = (await connection.QueryAsync<CapturedRequest>(new CommandDefinition("""
             SELECT TOP(101) RequestId, Method, CONVERT(nvarchar(max),Target) AS Target,
-                QueryString, TargetHost, CreatedDate FROM dbo.Request
+                QueryString, TargetHost, CreatedDate, ContentType,
+                ISNULL(DATALENGTH(Body), 0) AS BodyLength FROM dbo.Request
             WHERE SourceHostId=@HostId AND (@Cursor IS NULL OR RequestId<@Cursor)
             ORDER BY RequestId DESC;
             """, new { HostId = hostId, Cursor = cursor }, cancellationToken: cancellationToken))).ToArray();

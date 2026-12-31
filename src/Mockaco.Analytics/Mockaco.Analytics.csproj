@@ -3,9 +3,42 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <TrafficExplorerRoot>$(MSBuildProjectDirectory)\..\Mockaco.TrafficExplorer</TrafficExplorerRoot>
+    <SwarmRoot>$(MSBuildProjectDirectory)\..\Mockaco.Explorer</SwarmRoot>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.89" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Remove="wwwroot\traffic\**;wwwroot\explorer\**" />
+    <TrafficExplorerInputs Include="$(TrafficExplorerRoot)\src\**;$(TrafficExplorerRoot)\public\**;$(TrafficExplorerRoot)\index.html;$(TrafficExplorerRoot)\tsconfig.json;$(TrafficExplorerRoot)\vite.config.ts" />
+    <SwarmInputs Include="$(SwarmRoot)\src\**;$(SwarmRoot)\index.html;$(SwarmRoot)\tsconfig.json;$(SwarmRoot)\vite.config.ts" />
+  </ItemGroup>
+  <!-- Skipped when the sources are absent, e.g. in the Docker build, which bundles the app in its Node stage. -->
+  <Target Name="RestoreTrafficExplorer" Condition="Exists('$(TrafficExplorerRoot)\package.json')"
+          Inputs="$(TrafficExplorerRoot)\package.json;$(TrafficExplorerRoot)\package-lock.json"
+          Outputs="$(TrafficExplorerRoot)\node_modules\.package-lock.json">
+    <Exec WorkingDirectory="$(TrafficExplorerRoot)" Command="npm ci --no-audit --no-fund" />
+  </Target>
+  <Target Name="BuildTrafficExplorer" DependsOnTargets="RestoreTrafficExplorer" Condition="Exists('$(TrafficExplorerRoot)\package.json')"
+          Inputs="@(TrafficExplorerInputs);$(TrafficExplorerRoot)\node_modules\.package-lock.json" Outputs="wwwroot\traffic\index.html">
+    <Exec WorkingDirectory="$(TrafficExplorerRoot)" Command="npm run build" />
+  </Target>
+  <Target Name="RestoreSwarm" Condition="Exists('$(SwarmRoot)\package.json')"
+          Inputs="$(SwarmRoot)\package.json;$(SwarmRoot)\package-lock.json"
+          Outputs="$(SwarmRoot)\node_modules\.package-lock.json">
+    <Exec WorkingDirectory="$(SwarmRoot)" Command="npm ci --no-audit --no-fund" />
+  </Target>
+  <Target Name="BuildSwarm" DependsOnTargets="RestoreSwarm" Condition="Exists('$(SwarmRoot)\package.json')"
+          Inputs="@(SwarmInputs);$(SwarmRoot)\node_modules\.package-lock.json" Outputs="wwwroot\explorer\index.html">
+    <Exec WorkingDirectory="$(SwarmRoot)" Command="npm run build" />
+  </Target>
+  <!-- Discover Vite's hashed filenames after the build, including on a clean checkout. -->
+  <Target Name="IncludeExplorers" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildTrafficExplorer;BuildSwarm"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <Content Include="wwwroot\traffic\**;wwwroot\explorer\**" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

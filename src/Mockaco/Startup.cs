@@ -14,6 +14,7 @@ namespace Mockaco
     using Mockaco.Capture;
     using Mockaco.Responses;
     using Mockaco.Attack;
+    using Mockaco.Artex;
 
     public class Startup
     {
@@ -26,6 +27,7 @@ namespace Mockaco
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddHttpContextAccessor();
             var connectionString = _configuration.GetConnectionString("HttpDb");
             services.AddOptions<HoneypotOptions>()
                 .Bind(_configuration.GetSection("Honeypot"))
@@ -85,6 +87,28 @@ namespace Mockaco
                     provider.GetRequiredService<ILogger<ShodanWorker>>());
             });
 
+            // --- ARTEX integration ---
+            services.AddOptions<ArtexOptions>()
+                .Bind(_configuration.GetSection("Artex"))
+                .PostConfigure<IOptions<ReconOptions>>((options, recon) =>
+                    options.ConnectionString = connectionString ?? options.ConnectionString ?? recon.Value.ConnectionString)
+                .Validate(options => options.RequestIntervalSeconds > 0 && double.IsFinite(options.RequestIntervalSeconds)
+                    && options.RequestTimeoutSeconds > 0 && options.RequestTimeoutSeconds <= int.MaxValue - 120
+                    && options.PollIntervalSeconds > 0 && double.IsFinite(options.PollIntervalSeconds)
+                    && options.RetryDelaySeconds > 0 && double.IsFinite(options.RetryDelaySeconds)
+                    && options.MaxRetryDelaySeconds >= options.RetryDelaySeconds && double.IsFinite(options.MaxRetryDelaySeconds)
+                    && options.TimeoutSeconds >= 0
+                    && !string.IsNullOrWhiteSpace(options.ConnectionString), "Invalid Artex configuration")
+                .ValidateOnStart();
+            services.AddSingleton<IArtexJobStore, SqlArtexJobStore>();
+            services.AddSingleton<IArtexClient>(provider =>
+            {
+                var options = provider.GetRequiredService<IOptions<ArtexOptions>>();
+                return new ArtexClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+                { Timeout = TimeSpan.FromSeconds(options.Value.RequestTimeoutSeconds) }, options);
+            });
+            services.AddHostedService<ArtexWorker>();
+
             // --- Attack layer ---
             services.AddOptions<AttackOptions>()
                 .Bind(_configuration.GetSection("Attack"))
@@ -129,12 +153,8 @@ namespace Mockaco
 
         public void Configure(IApplicationBuilder app, ProfileResponder responder, ILogger<Startup> logger)
         {
+            app.UseClientIpForwarding(_configuration);
             logger.LogInformation("Honeypot collector [github.com/chrispydizzle/MockacoHoneypot]");
-
-            // Ensure attack-layer tables exist before any background worker queries them
-            var attackConnectionString = _configuration.GetSection("Attack").Get<AttackOptions>()?.ConnectionString
-                ?? _configuration.GetConnectionString("HttpDb");
-            AttackInitializer.EnsureTablesAsync(attackConnectionString, logger).GetAwaiter().GetResult();
 
             if (_configuration.GetValue<bool>("Honeypot:DisableRequestLogging"))
             {
